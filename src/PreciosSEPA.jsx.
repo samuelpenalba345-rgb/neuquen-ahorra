@@ -1,0 +1,149 @@
+
+import React, { useEffect, useState } from "react";
+
+const API = "https://hysmarcos.github.io/superprecios-claros/v1";
+const REGION = "PATAGONIA";
+
+const productos = [
+  {
+    ean: "7790070012050",
+    nombre: "Aceite Cocinero 900 ml"
+  },
+  {
+    ean: "7790742357007",
+    nombre: "Leche La Serenísima 1 litro"
+  },
+  {
+    ean: "7790070431486",
+    nombre: "Arroz Lucchetti 1 kg"
+  }
+];
+
+const dinero = valor =>
+  Number(valor).toLocaleString("es-AR", {
+    style: "currency",
+    currency: "ARS",
+    maximumFractionDigits: 2
+  });
+
+export default function PreciosSEPA() {
+  const [datos, setDatos] = useState([]);
+  const [fecha, setFecha] = useState("");
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState("");
+
+  async function cargarPrecios() {
+    setCargando(true);
+    setError("");
+
+    try {
+      const resultados = await Promise.all(
+        productos.map(async producto => {
+          const url =
+            `${API}/sku/${producto.ean}/${REGION}.json`;
+
+          const respuesta = await fetch(url);
+
+          if (!respuesta.ok) {
+            return {
+              ...producto,
+              precios: [],
+              sinDatos: true
+            };
+          }
+
+          const json = await respuesta.json();
+
+          return {
+            ...producto,
+            nombre: json.producto?.nombre || producto.nombre,
+            marca: json.producto?.marca || "",
+            fecha: json.fecha || "",
+            precios: (json.precios || []).map(item => ({
+              comercio: item.cadena?.nombre || "Comercio",
+              precio: Number(item.precio_efectivo),
+              precioLista: Number(item.precio_lista),
+              promocion: item.promo?.leyenda || ""
+            }))
+          };
+        })
+      );
+
+      setDatos(resultados);
+
+      const fechas = resultados
+        .map(item => item.fecha)
+        .filter(Boolean);
+
+      setFecha(fechas.sort().at(-1) || "");
+    } catch (e) {
+      setError("No se pudieron consultar los precios. Probá nuevamente.");
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  useEffect(() => {
+    cargarPrecios();
+  }, []);
+
+  return (
+    <section style={{
+      padding: 16,
+      maxWidth: 850,
+      margin: "auto"
+    }}>
+      <h2>Precios de supermercados</h2>
+
+      <p>
+        Fuente: SEPA · Región Patagonia
+      </p>
+
+      <p>
+        Fecha de los datos: {fecha || "No disponible"}
+      </p>
+
+      <button onClick={cargarPrecios}>
+        Actualizar precios
+      </button>
+
+      {cargando && <p>Consultando precios...</p>}
+
+      {error && <p>{error}</p>}
+
+      {!cargando && datos.map(producto => (
+        <article key={producto.ean} style={{
+          border: "1px solid #ddd",
+          borderRadius: 10,
+          padding: 14,
+          marginTop: 14
+        }}>
+          <h3>{producto.nombre}</h3>
+
+          {producto.precios.length === 0 ? (
+            <p>Sin precios publicados para este producto.</p>
+          ) : (
+            producto.precios.map((item, indice) => (
+              <div key={item.comercio + indice} style={{
+                display: "flex",
+                justifyContent: "space-between",
+                gap: 10,
+                padding: 8,
+                borderBottom: "1px solid #eee"
+              }}>
+                <span>{item.comercio}</span>
+                <strong>{dinero(item.precio)}</strong>
+              </div>
+            ))
+          )}
+        </article>
+      ))}
+
+      <small>
+        Los precios son referencias regionales de Patagonia,
+        no precios confirmados de cada sucursal de Neuquén.
+        Fuente de datos: SEPA mediante una API independiente.
+      </small>
+    </section>
+  );
+}
