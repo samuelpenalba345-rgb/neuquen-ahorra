@@ -1,7 +1,9 @@
-
 name: Publicar Neuquen Ahorra
 
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,9 +20,18 @@ jobs:
         with:
           node-version: 20
 
-      - run: npm install
+      - name: Instalar dependencias
+        run: npm install
 
-      - run: npm run build -- --base=/neuquen-ahorra/
+      - name: Crear aplicación
+        run: npm run build -- --base=/neuquen-ahorra/
+
+      - name: Copiar archivos PWA
+        run: |
+          cp manifest.json dist/
+          cp sw.js dist/
+          cp icon-192.png dist/
+          cp icon-512.png dist/
 
       - uses: actions/upload-pages-artifact@v3
         with:
