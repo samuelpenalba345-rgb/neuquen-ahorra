@@ -2,16 +2,16 @@
 import React, { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Search, MapPin, Heart, Bell, Store, SlidersHorizontal,
-  Plus, Trash2, Tag, ShoppingBasket, Menu, X, ChevronDown,
-  ShieldCheck, Megaphone, ArrowUpDown
+  Search, MapPin, ShieldCheck, Store, Plus, Trash2,
+  Tag, ShoppingBasket, Menu, X, Megaphone, ArrowUpDown,
+  Trophy
 } from "lucide-react";
 import "./style.css";
 
 const initialOffers = [
-  {id:1,name:"Aceite de girasol 900 ml",brand:"Cocinero",category:"Almacén",store:"Comercio adherido (demo)",price:0,oldPrice:0,detail:"Oferta de ejemplo: reemplazar por precio verificado",valid:"Sin vigencia confirmada",verified:false},
-  {id:2,name:"Leche larga vida 1 L",brand:"La Serenísima",category:"Lácteos",store:"Comercio adherido (demo)",price:0,oldPrice:0,detail:"Oferta de ejemplo: reemplazar por precio verificado",valid:"Sin vigencia confirmada",verified:false},
-  {id:3,name:"Arroz 1 kg",brand:"Marca a confirmar",category:"Almacén",store:"Comercio adherido (demo)",price:0,oldPrice:0,detail:"Oferta de ejemplo: reemplazar por precio verificado",valid:"Sin vigencia confirmada",verified:false}
+  {id:1,name:"Aceite de girasol 900 ml",brand:"Cocinero",category:"Almacén",store:"Comercio adherido (demo)",price:0,oldPrice:0,detail:"Oferta de ejemplo",valid:"Sin vigencia confirmada",verified:false},
+  {id:2,name:"Leche larga vida 1 L",brand:"La Serenísima",category:"Lácteos",store:"Comercio adherido (demo)",price:0,oldPrice:0,detail:"Oferta de ejemplo",valid:"Sin vigencia confirmada",verified:false},
+  {id:3,name:"Arroz 1 kg",brand:"Marca a confirmar",category:"Almacén",store:"Comercio adherido (demo)",price:0,oldPrice:0,detail:"Oferta de ejemplo",valid:"Sin vigencia confirmada",verified:false}
 ];
 
 const categories = [
@@ -32,8 +32,12 @@ const supermarketChains = [
 
 const money = n =>
   n > 0
-    ? n.toLocaleString("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0})
-    : "Precio pendiente";
+    ? n.toLocaleString("es-AR",{
+        style:"currency",
+        currency:"ARS",
+        maximumFractionDigits:0
+      })
+    : "Sin precio";
 
 function App(){
   const [offers,setOffers] = useState(()=>{
@@ -76,7 +80,7 @@ function App(){
   ];
 
   const filtered = useMemo(()=>{
-    let list = offers.filter(o =>
+    let list=offers.filter(o=>
       (category==="Todas" || o.category===category) &&
       (store==="Todos" || o.store===store) &&
       (`${o.name} ${o.brand} ${o.store}`.toLowerCase().includes(query.toLowerCase()))
@@ -92,6 +96,57 @@ function App(){
 
     return list;
   },[offers,query,category,store,sort]);
+
+  // Agrupar los productos para comparar sus precios
+  const comparisonProducts = useMemo(()=>{
+    const groups={};
+
+    offers.forEach(o=>{
+      if(!o.name || Number(o.price)<=0) return;
+
+      const key=o.name.trim().toLowerCase();
+
+      if(!groups[key]){
+        groups[key]={
+          name:o.name.trim(),
+          offers:[]
+        };
+      }
+
+      groups[key].offers.push(o);
+    });
+
+    return Object.values(groups).map(product=>{
+      const prices=supermarketChains.map(chain=>{
+        const matches=product.offers
+          .filter(o=>o.store===chain.name && Number(o.price)>0)
+          .sort((a,b)=>Number(a.price)-Number(b.price));
+
+        return {
+          store:chain.name,
+          price:matches.length ? Number(matches[0].price) : null,
+          offer:matches[0] || null
+        };
+      });
+
+      const available=prices.filter(p=>p.price!==null);
+      const cheapest=available.length
+        ? Math.min(...available.map(p=>p.price))
+        : null;
+
+      const highest=available.length
+        ? Math.max(...available.map(p=>p.price))
+        : null;
+
+      return {
+        name:product.name,
+        prices,
+        cheapest,
+        savings:available.length>1 ? highest-cheapest : 0,
+        available:available.length
+      };
+    }).sort((a,b)=>a.name.localeCompare(b.name));
+  },[offers]);
 
   function save(next){
     setOffers(next);
@@ -129,7 +184,7 @@ function App(){
     });
 
     setShowForm(false);
-    setNotice("Oferta cargada. Queda pendiente de verificación antes de publicarse como confirmada.");
+    setNotice("Oferta cargada. Queda pendiente de verificación.");
   }
 
   function removeOffer(id){
@@ -148,6 +203,7 @@ function App(){
         <div className="navLinks">
           <a href="#ofertas">Ofertas</a>
           <a href="#supermercados">Supermercados</a>
+          <a href="#comparador">Comparar precios</a>
           <a href="#como-funciona">Cómo funciona</a>
           <a href="#comercios">Para comercios</a>
         </div>
@@ -164,6 +220,7 @@ function App(){
       {mobileMenu&&<div className="mobileLinks">
         <a href="#ofertas" onClick={()=>setMobileMenu(false)}>Ofertas</a>
         <a href="#supermercados" onClick={()=>setMobileMenu(false)}>Supermercados</a>
+        <a href="#comparador" onClick={()=>setMobileMenu(false)}>Comparar precios</a>
         <a href="#como-funciona" onClick={()=>setMobileMenu(false)}>Cómo funciona</a>
         <a href="#comercios" onClick={()=>setMobileMenu(false)}>Para comercios</a>
       </div>}
@@ -177,7 +234,7 @@ function App(){
             <div className="eyebrow"><MapPin size={15}/> NEUQUÉN CAPITAL</div>
             <h1>Tu compra más inteligente <em>empieza acá.</em></h1>
             <p>Compará precios, descubrí promociones y encontrá oportunidades en supermercados y comercios de Neuquén.</p>
-            <a className="primary" href="#ofertas">Explorar ofertas <span>→</span></a>
+            <a className="primary" href="#comparador">Comparar precios <span>→</span></a>
             <div className="trust"><ShieldCheck size={17}/> Precios con fuente y vigencia identificadas</div>
           </div>
 
@@ -194,7 +251,7 @@ function App(){
 
       <section className="wrap stats">
         <div><b>{offers.length}</b><span>ofertas cargadas</span></div>
-        <div><b>Neuquén</b><span>zona de lanzamiento</span></div>
+        <div><b>8</b><span>supermercados incluidos</span></div>
         <div><b>Gratis</b><span>para quienes buscan ofertas</span></div>
       </section>
 
@@ -203,7 +260,7 @@ function App(){
           <div>
             <span className="eyebrow">COMERCIOS DE LA CIUDAD</span>
             <h2>Supermercados de Neuquén</h2>
-            <p>Elegí un comercio para consultar y comparar sus precios.</p>
+            <p>Los comercios incluidos en nuestro comparador.</p>
           </div>
         </div>
 
@@ -218,7 +275,73 @@ function App(){
             </article>
           ))}
         </div>
+
         <p className="disclaimer">Las direcciones son referencias iniciales y deben confirmarse antes de publicar información de sucursales.</p>
+      </section>
+
+      <section className="wrap comparison" id="comparador">
+        <div className="sectionTitle">
+          <div>
+            <span className="eyebrow">COMPARADOR DE PRECIOS</span>
+            <h2>¿Dónde conviene comprar?</h2>
+            <p>Compará el mismo producto entre los ocho supermercados.</p>
+          </div>
+          <span className="live"><i></i> Comparación disponible</span>
+        </div>
+
+        {comparisonProducts.length===0 ? (
+          <div className="empty">
+            <ShoppingBasket size={34}/>
+            <h3>Todavía no hay precios para comparar</h3>
+            <p>Cuando cargues un producto en dos o más supermercados, aparecerá acá.</p>
+          </div>
+        ) : (
+          <div className="comparisonGrid">
+            {comparisonProducts.map(product=>(
+              <article className="comparisonCard" key={product.name}>
+                <div className="comparisonHeading">
+                  <div>
+                    <span className="eyebrow">PRODUCTO</span>
+                    <h3>{product.name}</h3>
+                  </div>
+                  {product.available>0&&<span className="comparisonCount">{product.available}/8 precios</span>}
+                </div>
+
+                <div className="comparisonRows">
+                  {product.prices.map(item=>(
+                    <div className="comparisonRow" key={item.store}>
+                      <span>{item.store}</span>
+                      {item.price!==null ? (
+                        <strong className={item.price===product.cheapest?"bestPrice":""}>
+                          {money(item.price)}
+                          {item.price===product.cheapest&&<span className="bestLabel"> Más barato</span>}
+                        </strong>
+                      ) : (
+                        <span className="noPrice">Sin precio cargado</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {product.available>1&&(
+                  <div className="savings">
+                    <Trophy size={18}/>
+                    <span>
+                      Diferencia entre el precio más alto y el más bajo:
+                      <b> {money(product.savings)}</b>
+                    </span>
+                  </div>
+                )}
+
+                {product.available===1&&(
+                  <p className="comparisonNote">Faltan precios de otros supermercados para calcular una diferencia.</p>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
+
+        <p className="disclaimer">La comparación utiliza los precios cargados en la aplicación. Verificá sucursal, fecha y condiciones antes de comprar.</p>
       </section>
 
       {admin&&<section className="wrap adminPanel">
@@ -226,7 +349,7 @@ function App(){
           <div>
             <span className="eyebrow">ADMINISTRACIÓN</span>
             <h2>Gestión de ofertas</h2>
-            <p>Esta primera versión guarda los datos en este navegador. Para operar públicamente hace falta conectar una base de datos y autenticación.</p>
+            <p>Esta versión guarda los datos en este navegador. Para compartir ofertas entre usuarios hace falta conectar una base de datos y autenticación.</p>
           </div>
           <button className="primary" onClick={()=>setShowForm(!showForm)}>
             <Plus size={17}/> Nueva oferta
@@ -331,7 +454,7 @@ function App(){
           </div>
         </div>
 
-        {filtered.length?
+        {filtered.length ? (
           <div className="offerGrid">
             {filtered.map(o=>(
               <article className="offerCard" key={o.id}>
@@ -352,13 +475,13 @@ function App(){
               </article>
             ))}
           </div>
-          :
+        ) : (
           <div className="empty">
             <Search size={30}/>
             <h3>No encontramos resultados</h3>
             <p>Probá con otro producto o categoría.</p>
           </div>
-        }
+        )}
 
         <p className="disclaimer">Importante: las publicaciones de ejemplo no son ofertas vigentes. Los precios reales deben ser cargados desde fuentes autorizadas y verificados por comercio, sucursal y fecha.</p>
       </section>
