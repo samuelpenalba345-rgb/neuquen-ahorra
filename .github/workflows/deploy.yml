@@ -1,116 +1,36 @@
 
 name: Publicar Neuquen Ahorra
 
-on:
-  push:
-    branches:
-      - main
-  workflow_dispatch:
+on: [push, workflow_dispatch]
 
 permissions:
   contents: read
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: true
-
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Descargar codigo
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Instalar Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      - name: Instalar dependencias
-        run: npm install
+      - run: npm install
 
-      - name: Compilar aplicacion
-        run: npm run build -- --base=/neuquen-ahorra/
+      - run: npm run build -- --base=/neuquen-ahorra/
 
-      - name: Configurar Pages
-        uses: actions/configure-pages@v5
-
-      - name: Subir archivos
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v3
         with:
-          path: ./dist
+          path: dist
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
-
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
     steps:
-      - name: Publicar Neuquen Ahorra
-        id: deployment
+      - id: deployment
         uses: actions/deploy-pages@v4
-
-name: Publicar Neuquen Ahorra
-
-on:
-  push:
-    branches:
-      - main
-  workflow_dispatch:
-
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: true
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Descargar codigo
-        uses: actions/checkout@v4
-
-      - name: Instalar Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Instalar dependencias
-        run: npm install
-
-      - name: Compilar aplicacion
-        run: npm run build -- --base=/neuquen-ahorra/
-
-      - name: Configurar Pages
-        uses: actions/configure-pages@v5
-
-      - name: Subir archivos
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: ./dist
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-
-    steps:
-      - name: Publicar aplicacion
-        id: deployment
-        uses: actions/deploy-pages@v4
-defaults:
-  
