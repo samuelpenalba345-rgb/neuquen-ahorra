@@ -14,7 +14,16 @@ const money = n => n > 0 ? n.toLocaleString("es-AR",{style:"currency",currency:"
 function App(){
   const [offers,setOffers] = useState(()=>{try{return JSON.parse(localStorage.getItem("na-offers"))||initialOffers}catch{return initialOffers}});
   const [query,setQuery] = useState("");
-  const [category,setCategory] = useState("Todas");
+  const [category,setCategory] = useState("Todas");const supermarketChains = [
+  {name:"La Anónima",address:"Alte. Brown 140 y Av. San Juan 51"},
+  {name:"Cooperativa Obrera",address:"El Chocón 644"},
+  {name:"Carrefour",address:"Olascoaga 350 y Antártida Argentina 3600"},
+  {name:"Coto",address:"Av. Dr. Ramón 382"},
+  {name:"ChangoMás",address:"Belgrano 2735"},
+  {name:"Hiper ChangoMás",address:"Ruta 22 y A. Perticone 1255"},
+  {name:"Jumbo",address:"Juan Julián Lastra 2400"},
+  {name:"Vea",address:"Manuel Láinez 115"}
+];
   const [store,setStore] = useState("Todos");
   const [sort,setSort] = useState("recent");
   const [admin,setAdmin] = useState(false);
