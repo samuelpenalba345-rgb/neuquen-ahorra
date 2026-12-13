@@ -1,11 +1,6 @@
 
-import { createClient } from "@supabase/supabase-js";
-
-const SUPABASE_URL = "https://vckkcdvsymkjgcvvvwdu.supabase.co";
-
-const SUPABASE_KEY = "sb_publishable_3GN-XlwVLgwSuC33ndM5Ww_yALOFRMS";
-
-export const supabase = createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
+SELECT
+  (SELECT COUNT(*) FROM supermarkets) AS supermercados,
+  (SELECT COUNT(*) FROM branches) AS sucursales,
+  (SELECT COUNT(*) FROM products) AS productos,
+  (SELECT COUNT(*) FROM prices) AS precios;
