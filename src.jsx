@@ -13,13 +13,7 @@ const dinero = (valor) =>
     currency: "ARS"
   });
 
-function App() {
-  const [precios, setPrecios] = useState([]);
-  const [supermercados, setSupermercados] = useState([]);
-  const [busqueda, setBusqueda] = useState("");
-  const [filtro, setFiltro] = useState("Todos");
-  const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState("");
+
 
   async function cargarDatos() {
     setCargando(true);
@@ -37,7 +31,11 @@ function App() {
       if (pr.error) throw pr.error;
       if (s.error) throw s.error;
       if (b.error) throw b.error;
-
+SELECT
+  (SELECT COUNT(*) FROM public.supermarkets) AS supermercados,
+  (SELECT COUNT(*) FROM public.branches) AS sucursales,
+  (SELECT COUNT(*) FROM public.products) AS productos,
+  (SELECT COUNT(*) FROM public.prices) AS precios;
       const productos = pr.data || [];
       const cadenas = s.data || [];
       const sucursales = b.data || [];
