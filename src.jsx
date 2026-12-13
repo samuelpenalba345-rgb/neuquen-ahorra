@@ -31,7 +31,6 @@ const dinero = (valor) =>
       if (pr.error) throw pr.error;
       if (s.error) throw s.error;
       if (b.error) throw b.error;
-SELECT
   (SELECT COUNT(*) FROM public.supermarkets) AS supermercados,
   (SELECT COUNT(*) FROM public.branches) AS sucursales,
   (SELECT COUNT(*) FROM public.products) AS productos,
