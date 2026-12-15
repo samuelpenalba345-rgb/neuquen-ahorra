@@ -2,8 +2,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Search, Store, ShoppingBasket, RefreshCw,
-  ArrowUpDown, Tag, MapPin
+  Search,
+  Store,
+  ShoppingBasket,
+  RefreshCw,
+  ArrowUpDown,
+  Tag,
+  MapPin
 } from "lucide-react";
 import { supabase } from "./src/supabase.js";
 import "./style.css";
@@ -78,7 +83,7 @@ function App() {
     } catch (e) {
       console.error("Error cargando datos:", e);
       setError(
-        "No se pudieron cargar los datos. Revisá las tablas y las políticas de lectura de Supabase."
+        "Error de Supabase: " + (e?.message || String(e))
       );
     } finally {
       setCargando(false);
@@ -187,7 +192,9 @@ function App() {
         {error && (
           <div className="empty">
             <p>{error}</p>
-            <button onClick={cargarDatos}>Volver a intentar</button>
+            <button onClick={cargarDatos}>
+              Volver a intentar
+            </button>
           </div>
         )}
 
@@ -195,7 +202,9 @@ function App() {
           <div className="empty">
             <ShoppingBasket size={38} />
             <h3>Todavía no hay precios publicados</h3>
-            <p>Los productos aparecerán cuando se carguen precios en Supabase.</p>
+            <p>
+              Los productos aparecerán cuando se carguen precios en Supabase.
+            </p>
           </div>
         )}
 
@@ -221,7 +230,9 @@ function App() {
                   <p className="muted">{producto.brand}</p>
 
                   {producto.barcode && (
-                    <p className="muted">EAN: {producto.barcode}</p>
+                    <p className="muted">
+                      EAN: {producto.barcode}
+                    </p>
                   )}
 
                   {ordenados.map(p => (
@@ -234,11 +245,13 @@ function App() {
                         </p>
                       </div>
 
-                      <strong className={
-                        p.id === ordenados[0].id
-                          ? "bestPrice"
-                          : "price"
-                      }>
+                      <strong
+                        className={
+                          p.id === ordenados[0].id
+                            ? "bestPrice"
+                            : "price"
+                        }
+                      >
                         {dinero(p.price)}
                       </strong>
                     </div>
