@@ -2,13 +2,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  Search,
-  Store,
-  ShoppingBasket,
-  RefreshCw,
-  ArrowUpDown,
-  Tag,
-  MapPin
+  Search, Store, ShoppingBasket, RefreshCw,
+  ArrowUpDown, Tag, MapPin, LogIn, LogOut,
+  UserPlus, Check, X, Plus
 } from "lucide-react";
 import { supabase } from "./src/supabase.js";
 import "./style.css";
@@ -26,23 +22,44 @@ function App() {
   const [filtro, setFiltro] = useState("Todos");
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
+  const [usuario, setUsuario] = useState(null);
+  const [admin, setAdmin] = useState(false);
+  const [seccion, setSeccion] = useState("inicio");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [mensaje, setMensaje] = useState("");
+  const [kiosco, setKiosco] = useState(null);
+  const [misKioscos, setMisKioscos] = useState([]);
+  const [pendientes, setPendientes] = useState([]);
+  const [productosPendientes, setProductosPendientes] = useState([]);
+
+  const [datos, setDatos] = useState({
+    nombre: "", responsable: "", direccion: "",
+    localidad: "Neuquén", telefono: "",
+    whatsapp: "", horario: ""
+  });
+
+  const [producto, setProducto] = useState({
+    nombre: "", marca: "", precio: "", descripcion: ""
+  });
 
   async function cargarDatos() {
     setCargando(true);
     setError("");
 
     try {
-      const [p, pr, s, b] = await Promise.all([
+      const [p, pr, s, b, k, pk] = await Promise.all([
         supabase.from("prices").select("*"),
         supabase.from("products").select("*"),
         supabase.from("supermarkets").select("*"),
-        supabase.from("branches").select("*")
+        supabase.from("branches").select("*"),
+        supabase.from("kioscos").select("*").eq("estado", "aprobado"),
+        supabase.from("productos_kioscos").select("*").eq("estado", "aprobado")
       ]);
 
-      if (p.error) throw p.error;
-      if (pr.error) throw pr.error;
-      if (s.error) throw s.error;
-      if (b.error) throw b.error;
+      for (const r of [p, pr, s, b, k, pk]) {
+        if (r.error) throw r.error;
+      }
 
       const productos = pr.data || [];
       const cadenas = s.data || [];
@@ -51,14 +68,12 @@ function App() {
       setSupermercados(cadenas);
 
       const resultado = (p.data || []).map((precio) => {
-        const producto = productos.find(
+        const prod = productos.find(
           x => Number(x.id) === Number(precio.product_id)
         );
-
         const sucursal = sucursales.find(
           x => Number(x.id) === Number(precio.branch_id)
         );
-
         const supermercado = cadenas.find(
           x => Number(x.id) === Number(sucursal?.supermarket_id)
         );
@@ -66,11 +81,10 @@ function App() {
         return {
           id: precio.id,
           price: Number(precio.price),
-          updated: precio.updated_at,
-          name: producto?.name || "Producto sin nombre",
-          brand: producto?.brand || "",
-          category: producto?.category || "Otros",
-          barcode: producto?.barcode || "",
+          name: prod?.name || "Producto sin nombre",
+          brand: prod?.brand || "",
+          category: prod?.category || "Otros",
+          barcode: prod?.barcode || "",
           branch: sucursal?.name || "Sucursal",
           address: sucursal?.address || "",
           city: sucursal?.city || "",
@@ -78,21 +92,174 @@ function App() {
         };
       });
 
-      setPrecios(resultado);
+      const nombresKioscos = (k.data || []).map(x => x.nombre);
+      const productosKioscos = (pk.data || []).map(x => ({
+        id: "k-" + x.id,
+        name: x.nombre,
+        brand: x.marca || "",
+        category: "Kiosco",
+        price: Number(x.precio),
+        supermarket: "Kiosco",
+        branch: nombresKioscos[0] || "Kiosco",
+        address: "",
+        city: ""
+      }));
 
+      setPrecios([...resultado, ...productosKioscos]);
     } catch (e) {
-      console.error("Error cargando datos:", e);
-      setError(
-        "Error de Supabase: " + (e?.message || String(e))
-      );
+      console.error(e);
+      setError("Error al cargar los datos: " + e.message);
     } finally {
       setCargando(false);
     }
   }
 
+  async function cargarCuenta(user) {
+    setUsuario(user);
+    if (!user) {
+      setAdmin(false);
+      setMisKioscos([]);
+      setKiosco(null);
+      return;
+    }
+
+    const { data: adminData } = await supabase
+      .from("administradores")
+      .select("usuario_id")
+      .eq("usuario_id", user.id)
+      .maybeSingle();
+
+    setAdmin(!!adminData);
+
+    const { data: misDatos } = await supabase
+      .from("kioscos")
+      .select("*")
+      .eq("propietario_id", user.id);
+
+    setMisKioscos(misDatos || []);
+    setKiosco((misDatos || [])[0] || null);
+
+    if (adminData) cargarPanelAdmin();
+  }
+
+  async function cargarPanelAdmin() {
+    const [k, p] = await Promise.all([
+      supabase.from("kioscos").select("*").eq("estado", "pendiente"),
+      supabase.from("productos_kioscos").select("*").eq("estado", "pendiente")
+    ]);
+
+    if (!k.error) setPendientes(k.data || []);
+    if (!p.error) setProductosPendientes(p.data || []);
+  }
+
   useEffect(() => {
     cargarDatos();
+
+    supabase.auth.getSession().then(({ data }) => {
+      cargarCuenta(data.session?.user || null);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        cargarCuenta(session?.user || null);
+      }
+    );
+
+    return () => listener.subscription.unsubscribe();
   }, []);
+
+  async function entrar() {
+    setMensaje("");
+    const { error } = await supabase.auth.signInWithPassword({
+      email, password
+    });
+    setMensaje(error ? error.message : "Sesión iniciada correctamente.");
+  }
+
+  async function registrar() {
+    setMensaje("");
+    const { error } = await supabase.auth.signUp({
+      email, password
+    });
+    setMensaje(error
+      ? error.message
+      : "Cuenta creada. Revisá tu correo si te solicita confirmación."
+    );
+  }
+
+  async function salir() {
+    await supabase.auth.signOut();
+    setSeccion("inicio");
+    setMensaje("Sesión cerrada.");
+  }
+
+  async function registrarKiosco(e) {
+    e.preventDefault();
+    setMensaje("");
+
+    const { data, error } = await supabase
+      .from("kioscos")
+      .insert({
+        propietario_id: usuario.id,
+        ...datos,
+        estado: "pendiente"
+      })
+      .select()
+      .single();
+
+    if (error) {
+      setMensaje(error.message);
+      return;
+    }
+
+    setKiosco(data);
+    setMisKioscos(prev => [...prev, data]);
+    setMensaje("Solicitud enviada. Esperá la aprobación del administrador.");
+  }
+
+  async function agregarProducto(e) {
+    e.preventDefault();
+    if (!kiosco || kiosco.estado !== "aprobado") {
+      setMensaje("Tu kiosco debe estar aprobado antes de cargar productos.");
+      return;
+    }
+
+    const { error } = await supabase
+      .from("productos_kioscos")
+      .insert({
+        kiosco_id: kiosco.id,
+        nombre: producto.nombre,
+        marca: producto.marca,
+        precio: Number(producto.precio),
+        descripcion: producto.descripcion,
+        estado: "pendiente"
+      });
+
+    setMensaje(error
+      ? error.message
+      : "Producto enviado para aprobación."
+    );
+
+    if (!error) {
+      setProducto({ nombre: "", marca: "", precio: "", descripcion: "" });
+    }
+  }
+
+  async function cambiarEstado(tabla, id, estado) {
+    const { error } = await supabase
+      .from(tabla)
+      .update({ estado })
+      .eq("id", id);
+
+    if (error) {
+      setMensaje(error.message);
+      return;
+    }
+
+    setMensaje("Estado actualizado correctamente.");
+    cargarPanelAdmin();
+    cargarDatos();
+  }
 
   const filtrados = useMemo(() => {
     const texto = busqueda.toLowerCase();
@@ -101,13 +268,12 @@ function App() {
       .filter(p => {
         const coincide =
           `${p.name} ${p.brand} ${p.category} ${p.barcode}`
-            .toLowerCase()
-            .includes(texto);
+            .toLowerCase().includes(texto);
 
-        const coincideSupermercado =
+        const coincideComercio =
           filtro === "Todos" || p.supermarket === filtro;
 
-        return coincide && coincideSupermercado;
+        return coincide && coincideComercio;
       })
       .sort((a, b) => a.price - b.price);
   }, [precios, busqueda, filtro]);
@@ -117,22 +283,29 @@ function App() {
 
     filtrados.forEach(p => {
       const clave = `${p.name}-${p.brand}`;
-
       if (!resultado[clave]) {
         resultado[clave] = {
           name: p.name,
           brand: p.brand,
           category: p.category,
-          barcode: p.barcode,
           prices: []
         };
       }
-
       resultado[clave].prices.push(p);
     });
 
     return Object.values(resultado);
   }, [filtrados]);
+
+  const campo = (nombre, valor, cambio, tipo = "text") => (
+    <input
+      required
+      type={tipo}
+      placeholder={nombre}
+      value={valor}
+      onChange={e => cambio(e.target.value)}
+    />
+  );
 
   return (
     <main className="app">
@@ -146,133 +319,209 @@ function App() {
         </div>
 
         <h2>Compará precios y ahorrá en tu compra.</h2>
-        <p>Precios publicados por supermercados y sucursales.</p>
+        <p>Supermercados, sucursales y kioscos.</p>
       </header>
 
       <section className="wrap">
-        <div className="searchBox">
-          <Search size={20} />
-          <input
-            value={busqueda}
-            onChange={e => setBusqueda(e.target.value)}
-            placeholder="Buscar producto o código de barras..."
-          />
-        </div>
-
-        <div className="filters">
-          <Store size={18} />
-          <select
-            value={filtro}
-            onChange={e => setFiltro(e.target.value)}
-          >
-            <option value="Todos">Todos los supermercados</option>
-            {supermercados.map(s => (
-              <option key={s.id} value={s.name}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-
-          <button onClick={cargarDatos} disabled={cargando}>
-            <RefreshCw size={17} />
-            Actualizar
+        <nav style={{display:"flex",gap:8,flexWrap:"wrap",margin:"16px 0"}}>
+          <button onClick={() => setSeccion("inicio")}>Inicio</button>
+          <button onClick={() => setSeccion("cuenta")}>
+            <UserPlus size={16}/> Mi cuenta
           </button>
-        </div>
-
-        <div className="sectionTitle">
-          <div>
-            <span>COMPARADOR DE PRECIOS</span>
-            <h2>Productos disponibles</h2>
-          </div>
-          <Tag size={26} />
-        </div>
-
-        {cargando && <p>Cargando información...</p>}
-
-        {error && (
-          <div className="empty">
-            <p>{error}</p>
-            <button onClick={cargarDatos}>
-              Volver a intentar
+          <button onClick={() => setSeccion("kiosco")}>
+            <Store size={16}/> Mi kiosco
+          </button>
+          {admin && (
+            <button onClick={() => {
+              setSeccion("admin");
+              cargarPanelAdmin();
+            }}>
+              Administración
             </button>
-          </div>
+          )}
+        </nav>
+
+        {mensaje && <p className="empty">{mensaje}</p>}
+
+        {seccion === "cuenta" && (
+          <section className="empty">
+            <h2>Cuenta de kiosquero</h2>
+            {!usuario ? (
+              <>
+                {campo("Correo electrónico", email, setEmail, "email")}
+                {campo("Contraseña", password, setPassword, "password")}
+                <p>
+                  <button onClick={entrar}><LogIn size={16}/> Iniciar sesión</button>
+                </p>
+                <button onClick={registrar}>
+                  <UserPlus size={16}/> Crear cuenta
+                </button>
+              </>
+            ) : (
+              <>
+                <p>Sesión iniciada: {usuario.email}</p>
+                <button onClick={salir}><LogOut size={16}/> Cerrar sesión</button>
+              </>
+            )}
+          </section>
         )}
 
-        {!cargando && !error && grupos.length === 0 && (
-          <div className="empty">
-            <ShoppingBasket size={38} />
-            <h3>Todavía no hay precios publicados</h3>
-            <p>
-              Los productos aparecerán cuando se carguen precios en Supabase.
-            </p>
-          </div>
+        {seccion === "kiosco" && (
+          <section className="empty">
+            <h2>Mi kiosco</h2>
+            {!usuario ? (
+              <p>Primero iniciá sesión o creá una cuenta.</p>
+            ) : !kiosco ? (
+              <form onSubmit={registrarKiosco} style={{display:"grid",gap:10}}>
+                <h3>Registrar mi negocio</h3>
+                {campo("Nombre del kiosco", datos.nombre, v => setDatos({...datos,nombre:v}))}
+                {campo("Responsable", datos.responsable, v => setDatos({...datos,responsable:v}))}
+                {campo("Dirección", datos.direccion, v => setDatos({...datos,direccion:v}))}
+                {campo("Localidad", datos.localidad, v => setDatos({...datos,localidad:v}))}
+                {campo("Teléfono", datos.telefono, v => setDatos({...datos,telefono:v}))}
+                {campo("WhatsApp", datos.whatsapp, v => setDatos({...datos,whatsapp:v}))}
+                {campo("Horario de atención", datos.horario, v => setDatos({...datos,horario:v}))}
+                <button type="submit">Enviar solicitud</button>
+              </form>
+            ) : (
+              <>
+                <h3>{kiosco.nombre}</h3>
+                <p>Estado: <strong>{kiosco.estado}</strong></p>
+                {kiosco.estado === "aprobado" ? (
+                  <form onSubmit={agregarProducto} style={{display:"grid",gap:10}}>
+                    <h3>Cargar producto</h3>
+                    {campo("Nombre del producto", producto.nombre, v => setProducto({...producto,nombre:v}))}
+                    {campo("Marca", producto.marca, v => setProducto({...producto,marca:v}))}
+                    {campo("Precio", producto.precio, v => setProducto({...producto,precio:v}), "number")}
+                    <input
+                      placeholder="Descripción"
+                      value={producto.descripcion}
+                      onChange={e => setProducto({...producto,descripcion:e.target.value})}
+                    />
+                    <button type="submit"><Plus size={16}/> Publicar producto</button>
+                  </form>
+                ) : (
+                  <p>Tu kiosco está pendiente de aprobación. Todavía no podés publicar productos.</p>
+                )}
+              </>
+            )}
+          </section>
         )}
 
-        <div className="offerGrid">
-          {grupos.map((producto, i) => {
-            const ordenados = [...producto.prices].sort(
-              (a, b) => a.price - b.price
-            );
-
-            const diferencia =
-              ordenados[ordenados.length - 1].price -
-              ordenados[0].price;
-
-            return (
-              <article className="offerCard" key={i}>
-                <div className="productVisual">
-                  <ShoppingBasket size={38} />
-                  <span>{producto.category}</span>
-                </div>
-
-                <div className="offerInfo">
-                  <h3>{producto.name}</h3>
-                  <p className="muted">{producto.brand}</p>
-
-                  {producto.barcode && (
-                    <p className="muted">
-                      EAN: {producto.barcode}
-                    </p>
-                  )}
-
-                  {ordenados.map(p => (
-                    <div className="priceRow" key={p.id}>
-                      <div>
-                        <strong>{p.supermarket}</strong>
-                        <p className="muted">
-                          <MapPin size={13} />
-                          {p.branch} · {p.address} {p.city}
-                        </p>
-                      </div>
-
-                      <strong
-                        className={
-                          p.id === ordenados[0].id
-                            ? "bestPrice"
-                            : "price"
-                        }
-                      >
-                        {dinero(p.price)}
-                      </strong>
-                    </div>
-                  ))}
-
-                  {ordenados.length > 1 && (
-                    <p className="saving">
-                      <ArrowUpDown size={15} />
-                      Diferencia de precios: {dinero(diferencia)}
-                    </p>
-                  )}
-                </div>
+        {seccion === "admin" && admin && (
+          <section className="empty">
+            <h2>Administración de Neuquén Ahorra</h2>
+            <h3>Kioscos pendientes</h3>
+            {pendientes.map(k => (
+              <article key={k.id} style={{padding:12,borderBottom:"1px solid #ccc"}}>
+                <strong>{k.nombre}</strong>
+                <p>{k.direccion} · {k.localidad}</p>
+                <p>{k.telefono} · {k.whatsapp}</p>
+                <button onClick={() => cambiarEstado("kioscos",k.id,"aprobado")}>
+                  <Check size={16}/> Aprobar
+                </button>
+                <button onClick={() => cambiarEstado("kioscos",k.id,"rechazado")}>
+                  <X size={16}/> Rechazar
+                </button>
               </article>
-            );
-          })}
-        </div>
+            ))}
 
-        <p className="disclaimer">
-          Información proveniente de la base de datos de Neuquén Ahorra.
-          Los precios deben verificarse en cada sucursal.
-        </p>
+            <h3>Productos pendientes</h3>
+            {productosPendientes.map(p => (
+              <article key={p.id} style={{padding:12,borderBottom:"1px solid #ccc"}}>
+                <strong>{p.nombre}</strong>
+                <p>{p.marca} · {dinero(p.precio)}</p>
+                <button onClick={() => cambiarEstado("productos_kioscos",p.id,"aprobado")}>
+                  <Check size={16}/> Aprobar
+                </button>
+                <button onClick={() => cambiarEstado("productos_kioscos",p.id,"rechazado")}>
+                  <X size={16}/> Rechazar
+                </button>
+              </article>
+            ))}
+          </section>
+        )}
+
+        {seccion === "inicio" && (
+          <>
+            <div className="searchBox">
+              <Search size={20}/>
+              <input
+                value={busqueda}
+                onChange={e => setBusqueda(e.target.value)}
+                placeholder="Buscar producto..."
+              />
+            </div>
+
+            <div className="filters">
+              <Store size={18}/>
+              <select value={filtro} onChange={e => setFiltro(e.target.value)}>
+                <option value="Todos">Todos los comercios</option>
+                {supermercados.map(s => (
+                  <option key={s.id} value={s.name}>{s.name}</option>
+                ))}
+              </select>
+              <button onClick={cargarDatos} disabled={cargando}>
+                <RefreshCw size={17}/> Actualizar
+              </button>
+            </div>
+
+            <div className="sectionTitle">
+              <div>
+                <span>COMPARADOR DE PRECIOS</span>
+                <h2>Productos disponibles</h2>
+              </div>
+              <Tag size={26}/>
+            </div>
+
+            {cargando && <p>Cargando información...</p>}
+            {error && <div className="empty">{error}</div>}
+
+            {!cargando && !error && grupos.length === 0 && (
+              <div className="empty">
+                <ShoppingBasket size={38}/>
+                <h3>Todavía no hay precios publicados</h3>
+                <p>Los productos aparecerán cuando se carguen precios.</p>
+              </div>
+            )}
+
+            <div className="offerGrid">
+              {grupos.map((p,i) => {
+                const ordenados = [...p.prices].sort((a,b) => a.price-b.price);
+                const diferencia = ordenados.at(-1).price - ordenados[0].price;
+
+                return (
+                  <article className="offerCard" key={i}>
+                    <div className="productVisual">
+                      <ShoppingBasket size={38}/>
+                      <span>{p.category}</span>
+                    </div>
+                    <div className="offerInfo">
+                      <h3>{p.name}</h3>
+                      <p className="muted">{p.brand}</p>
+                      {ordenados.map(x => (
+                        <div className="priceRow" key={x.id}>
+                          <div>
+                            <strong>{x.supermarket}</strong>
+                            <p className="muted">
+                              <MapPin size={13}/> {x.branch} · {x.address} {x.city}
+                            </p>
+                          </div>
+                          <strong className="price">{dinero(x.price)}</strong>
+                        </div>
+                      ))}
+                      {ordenados.length > 1 && (
+                        <p className="saving">
+                          <ArrowUpDown size={15}/> Diferencia: {dinero(diferencia)}
+                        </p>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </>
+        )}
       </section>
 
       <footer>
