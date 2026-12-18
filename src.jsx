@@ -15,7 +15,23 @@ const dinero = (valor) =>
     currency: "ARS"
   });
 
-function enlaceWhatsApp(numero, producto) {
+function enlaceWhatsApp(numero, producto, medioPago) {
+  let telefono = String(numero || "").replace(/\D/g, "");
+
+  if (telefono.startsWith("549")) {
+    // Ya tiene prefijo argentino.
+  } else if (telefono.startsWith("54")) {
+    telefono = "549" + telefono.slice(2);
+  } else {
+    telefono = "549" + telefono;
+  }
+
+  const mensaje = encodeURIComponent(
+    `Hola, quiero comprar ${producto}. Medio de pago elegido: ${medioPago}. ¿Está disponible?`
+  );
+
+  return `https://wa.me/${telefono}?text=${mensaje}`;
+}
   let telefono = String(numero || "").replace(/\D/g, "");
 
   if (telefono.startsWith("549")) {
