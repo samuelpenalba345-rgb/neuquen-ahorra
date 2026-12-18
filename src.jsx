@@ -19,7 +19,7 @@ function enlaceWhatsApp(numero, producto, medioPago) {
   let telefono = String(numero || "").replace(/\D/g, "");
 
   if (telefono.startsWith("549")) {
-    // Ya tiene prefijo argentino.
+    // Prefijo argentino completo.
   } else if (telefono.startsWith("54")) {
     telefono = "549" + telefono.slice(2);
   } else {
@@ -28,22 +28,6 @@ function enlaceWhatsApp(numero, producto, medioPago) {
 
   const mensaje = encodeURIComponent(
     `Hola, quiero comprar ${producto}. Medio de pago elegido: ${medioPago}. ¿Está disponible?`
-  );
-
-  return `https://wa.me/${telefono}?text=${mensaje}`;
-}
-  let telefono = String(numero || "").replace(/\D/g, "");
-
-  if (telefono.startsWith("549")) {
-    // Ya tiene el prefijo argentino completo.
-  } else if (telefono.startsWith("54")) {
-    telefono = "549" + telefono.slice(2);
-  } else {
-    telefono = "549" + telefono;
-  }
-
-  const mensaje = encodeURIComponent(
-    `Hola, quiero comprar ${producto}. ¿Está disponible?`
   );
 
   return `https://wa.me/${telefono}?text=${mensaje}`;
@@ -66,6 +50,7 @@ function App() {
   const [misKioscos, setMisKioscos] = useState([]);
   const [pendientes, setPendientes] = useState([]);
   const [productosPendientes, setProductosPendientes] = useState([]);
+  const [medioPago, setMedioPago] = useState("Efectivo");
 
   const [datos, setDatos] = useState({
     nombre: "",
@@ -83,7 +68,7 @@ function App() {
     precio: "",
     descripcion: ""
   });
-const [medioPago, setMedioPago] = useState("Efectivo");
+
   async function cargarDatos() {
     setCargando(true);
     setError("");
@@ -157,6 +142,7 @@ const [medioPago, setMedioPago] = useState("Efectivo");
       });
 
       setPrecios([...resultado, ...productosKioscos]);
+
     } catch (e) {
       console.error(e);
       setError("Error al cargar los datos: " + e.message);
@@ -222,23 +208,29 @@ const [medioPago, setMedioPago] = useState("Efectivo");
 
   async function entrar() {
     setMensaje("");
+
     const { error } = await supabase.auth.signInWithPassword({
       email,
       password
     });
-    setMensaje(error ? error.message : "Sesión iniciada correctamente.");
+
+    setMensaje(
+      error ? error.message : "Sesión iniciada correctamente."
+    );
   }
 
   async function registrar() {
     setMensaje("");
+
     const { error } = await supabase.auth.signUp({
       email,
       password
     });
 
-    setMensaje(error
-      ? error.message
-      : "Cuenta creada. Revisá tu correo si te solicita confirmación."
+    setMensaje(
+      error
+        ? error.message
+        : "Cuenta creada. Revisá tu correo si te solicita confirmación."
     );
   }
 
@@ -298,6 +290,7 @@ const [medioPago, setMedioPago] = useState("Efectivo");
     }
 
     setKiosco(data);
+
     setMisKioscos(prev =>
       prev.map(item => item.id === data.id ? data : item)
     );
@@ -325,9 +318,8 @@ const [medioPago, setMedioPago] = useState("Efectivo");
         estado: "pendiente"
       });
 
-    setMensaje(error
-      ? error.message
-      : "Producto enviado para aprobación."
+    setMensaje(
+      error ? error.message : "Producto enviado para aprobación."
     );
 
     if (!error) {
@@ -363,7 +355,8 @@ const [medioPago, setMedioPago] = useState("Efectivo");
       .filter(p => {
         const coincide =
           `${p.name} ${p.brand} ${p.category} ${p.barcode || ""}`
-            .toLowerCase().includes(texto);
+            .toLowerCase()
+            .includes(texto);
 
         const coincideComercio =
           filtro === "Todos" || p.supermarket === filtro;
@@ -421,10 +414,14 @@ const [medioPago, setMedioPago] = useState("Efectivo");
 
       <section className="wrap">
         <nav style={{display:"flex",gap:8,flexWrap:"wrap",margin:"16px 0"}}>
-          <button onClick={() => setSeccion("inicio")}>Inicio</button>
+          <button onClick={() => setSeccion("inicio")}>
+            Inicio
+          </button>
+
           <button onClick={() => setSeccion("cuenta")}>
             <UserPlus size={16}/> Mi cuenta
           </button>
+
           <button onClick={() => setSeccion("kiosco")}>
             <Store size={16}/> Mi kiosco
           </button>
@@ -463,6 +460,7 @@ const [medioPago, setMedioPago] = useState("Efectivo");
             ) : (
               <>
                 <p>Sesión iniciada: {usuario.email}</p>
+
                 <button onClick={salir}>
                   <LogOut size={16}/> Cerrar sesión
                 </button>
@@ -480,6 +478,7 @@ const [medioPago, setMedioPago] = useState("Efectivo");
             ) : !kiosco ? (
               <form onSubmit={registrarKiosco} style={{display:"grid",gap:10}}>
                 <h3>Registrar mi negocio</h3>
+
                 {campo("Nombre del kiosco", datos.nombre, v => setDatos({...datos,nombre:v}))}
                 {campo("Responsable", datos.responsable, v => setDatos({...datos,responsable:v}))}
                 {campo("Dirección", datos.direccion, v => setDatos({...datos,direccion:v}))}
@@ -487,7 +486,10 @@ const [medioPago, setMedioPago] = useState("Efectivo");
                 {campo("Teléfono", datos.telefono, v => setDatos({...datos,telefono:v}))}
                 {campo("WhatsApp", datos.whatsapp, v => setDatos({...datos,whatsapp:v}), "tel")}
                 {campo("Horario de atención", datos.horario, v => setDatos({...datos,horario:v}))}
-                <button type="submit">Enviar solicitud</button>
+
+                <button type="submit">
+                  Enviar solicitud
+                </button>
               </form>
             ) : (
               <>
@@ -498,6 +500,7 @@ const [medioPago, setMedioPago] = useState("Efectivo");
                   <>
                     <div style={{display:"grid",gap:10,marginBottom:20}}>
                       <h3>WhatsApp para recibir pedidos</h3>
+
                       <input
                         type="tel"
                         placeholder="Ej.: 2996830685"
@@ -506,6 +509,7 @@ const [medioPago, setMedioPago] = useState("Efectivo");
                           setKiosco({...kiosco,whatsapp:e.target.value})
                         }
                       />
+
                       <button type="button" onClick={guardarWhatsApp}>
                         Guardar WhatsApp
                       </button>
@@ -513,6 +517,7 @@ const [medioPago, setMedioPago] = useState("Efectivo");
 
                     <form onSubmit={agregarProducto} style={{display:"grid",gap:10}}>
                       <h3>Cargar producto</h3>
+
                       {campo("Nombre del producto", producto.nombre, v => setProducto({...producto,nombre:v}))}
                       {campo("Marca", producto.marca, v => setProducto({...producto,marca:v}))}
                       {campo("Precio", producto.precio, v => setProducto({...producto,precio:v}), "number")}
@@ -544,6 +549,7 @@ const [medioPago, setMedioPago] = useState("Efectivo");
         {seccion === "admin" && admin && (
           <section className="empty">
             <h2>Administración de Neuquén Ahorra</h2>
+
             <h3>Kioscos pendientes</h3>
 
             {pendientes.map(k => (
@@ -585,6 +591,7 @@ const [medioPago, setMedioPago] = useState("Efectivo");
           <>
             <div className="searchBox">
               <Search size={20}/>
+
               <input
                 value={busqueda}
                 onChange={e => setBusqueda(e.target.value)}
@@ -595,10 +602,16 @@ const [medioPago, setMedioPago] = useState("Efectivo");
             <div className="filters">
               <Store size={18}/>
 
-              <select value={filtro} onChange={e => setFiltro(e.target.value)}>
+              <select
+                value={filtro}
+                onChange={e => setFiltro(e.target.value)}
+              >
                 <option value="Todos">Todos los comercios</option>
+
                 {supermercados.map(s => (
-                  <option key={s.id} value={s.name}>{s.name}</option>
+                  <option key={s.id} value={s.name}>
+                    {s.name}
+                  </option>
                 ))}
               </select>
 
@@ -612,10 +625,12 @@ const [medioPago, setMedioPago] = useState("Efectivo");
                 <span>COMPARADOR DE PRECIOS</span>
                 <h2>Productos disponibles</h2>
               </div>
+
               <Tag size={26}/>
             </div>
 
             {cargando && <p>Cargando información...</p>}
+
             {error && <div className="empty">{error}</div>}
 
             {!cargando && !error && grupos.length === 0 && (
@@ -628,8 +643,13 @@ const [medioPago, setMedioPago] = useState("Efectivo");
 
             <div className="offerGrid">
               {grupos.map((p,i) => {
-                const ordenados = [...p.prices].sort((a,b) => a.price-b.price);
-                const diferencia = ordenados.at(-1).price - ordenados[0].price;
+                const ordenados = [...p.prices].sort(
+                  (a,b) => a.price-b.price
+                );
+
+                const diferencia =
+                  ordenados[ordenados.length - 1].price -
+                  ordenados[0].price;
 
                 return (
                   <article className="offerCard" key={i}>
@@ -646,22 +666,38 @@ const [medioPago, setMedioPago] = useState("Efectivo");
                         <div className="priceRow" key={x.id}>
                           <div>
                             <strong>{x.supermarket}</strong>
+
                             <p className="muted">
                               <MapPin size={13}/> {x.branch} · {x.address} {x.city}
                             </p>
                           </div>
 
-                          <strong className="price">{dinero(x.price)}</strong>
+                          <strong className="price">
+                            {dinero(x.price)}
+                          </strong>
 
                           {x.category === "Kiosco" && x.whatsapp && (
-                            <a
-                              href={enlaceWhatsApp(x.whatsapp, x.name)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="buyWhatsApp"
-                            >
-                              Comprar por WhatsApp
-                            </a>
+                            <div style={{display:"grid",gap:8,width:"100%"}}>
+                              <select
+                                value={medioPago}
+                                onChange={e => setMedioPago(e.target.value)}
+                              >
+                                <option value="Efectivo">Efectivo</option>
+                                <option value="Mercado Pago">Mercado Pago</option>
+                                <option value="Tarjeta de débito">Tarjeta de débito</option>
+                                <option value="Tarjeta de crédito">Tarjeta de crédito</option>
+                                <option value="Transferencia bancaria">Transferencia bancaria</option>
+                              </select>
+
+                              <a
+                                href={enlaceWhatsApp(x.whatsapp, x.name, medioPago)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="buyWhatsApp"
+                              >
+                                Comprar por WhatsApp
+                              </a>
+                            </div>
                           )}
                         </div>
                       ))}
