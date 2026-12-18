@@ -15,6 +15,24 @@ const dinero = (valor) =>
     currency: "ARS"
   });
 
+function enlaceWhatsApp(numero, producto) {
+  let telefono = String(numero || "").replace(/\D/g, "");
+
+  if (telefono.startsWith("549")) {
+    // Ya tiene el prefijo argentino completo.
+  } else if (telefono.startsWith("54")) {
+    telefono = "549" + telefono.slice(2);
+  } else {
+    telefono = "549" + telefono;
+  }
+
+  const mensaje = encodeURIComponent(
+    `Hola, quiero comprar ${producto}. ¿Está disponible?`
+  );
+
+  return `https://wa.me/${telefono}?text=${mensaje}`;
+}
+
 function App() {
   const [precios, setPrecios] = useState([]);
   const [supermercados, setSupermercados] = useState([]);
@@ -34,13 +52,20 @@ function App() {
   const [productosPendientes, setProductosPendientes] = useState([]);
 
   const [datos, setDatos] = useState({
-    nombre: "", responsable: "", direccion: "",
-    localidad: "Neuquén", telefono: "",
-    whatsapp: "", horario: ""
+    nombre: "",
+    responsable: "",
+    direccion: "",
+    localidad: "Neuquén",
+    telefono: "",
+    whatsapp: "",
+    horario: ""
   });
 
   const [producto, setProducto] = useState({
-    nombre: "", marca: "", precio: "", descripcion: ""
+    nombre: "",
+    marca: "",
+    precio: "",
+    descripcion: ""
   });
 
   async function cargarDatos() {
@@ -64,6 +89,7 @@ function App() {
       const productos = pr.data || [];
       const cadenas = s.data || [];
       const sucursales = b.data || [];
+      const kioscosAprobados = k.data || [];
 
       setSupermercados(cadenas);
 
@@ -71,9 +97,11 @@ function App() {
         const prod = productos.find(
           x => Number(x.id) === Number(precio.product_id)
         );
+
         const sucursal = sucursales.find(
           x => Number(x.id) === Number(precio.branch_id)
         );
+
         const supermercado = cadenas.find(
           x => Number(x.id) === Number(sucursal?.supermarket_id)
         );
@@ -88,43 +116,29 @@ function App() {
           branch: sucursal?.name || "Sucursal",
           address: sucursal?.address || "",
           city: sucursal?.city || "",
-          supermarket: supermercado?.name || "Comercio"
+          supermarket: supermercado?.name || "Comercio",
+          whatsapp: ""
         };
       });
 
-      
-const kioscosAprobados = k.data || [];
+      const productosKioscos = (pk.data || []).map(x => {
+        const negocio = kioscosAprobados.find(
+          item => Number(item.id) === Number(x.kiosco_id)
+        );
 
-const productosKioscos = (pk.data || []).map(x => {
-  const negocio = kioscosAprobados.find(
-    kiosco => Number(kiosco.id) === Number(x.kiosco_id)
-  );
-
-  return {
-    id: "k-" + x.id,
-    name: x.nombre,
-    brand: x.marca || "",
-    category: "Kiosco",
-    price: Number(x.precio),
-    supermarket: negocio?.nombre || "Kiosco",
-    branch: negocio?.nombre || "Kiosco",
-    address: negocio?.direccion || "",
-    city: negocio?.localidad || "",
-    whatsapp: negocio?.whatsapp || ""
-  };
-});
-
-      const productosKioscos = (pk.data || []).map(x => ({
-        id: "k-" + x.id,
-        name: x.nombre,
-        brand: x.marca || "",
-        category: "Kiosco",
-        price: Number(x.precio),
-        supermarket: "Kiosco",
-        branch: nombresKioscos[0] || "Kiosco",
-        address: "",
-        city: ""
-      }));
+        return {
+          id: "k-" + x.id,
+          name: x.nombre,
+          brand: x.marca || "",
+          category: "Kiosco",
+          price: Number(x.precio),
+          supermarket: negocio?.nombre || "Kiosco",
+          branch: negocio?.nombre || "Kiosco",
+          address: negocio?.direccion || "",
+          city: negocio?.localidad || "",
+          whatsapp: negocio?.whatsapp || ""
+        };
+      });
 
       setPrecios([...resultado, ...productosKioscos]);
     } catch (e) {
@@ -193,7 +207,8 @@ const productosKioscos = (pk.data || []).map(x => {
   async function entrar() {
     setMensaje("");
     const { error } = await supabase.auth.signInWithPassword({
-      email, password
+      email,
+      password
     });
     setMensaje(error ? error.message : "Sesión iniciada correctamente.");
   }
@@ -201,8 +216,10 @@ const productosKioscos = (pk.data || []).map(x => {
   async function registrar() {
     setMensaje("");
     const { error } = await supabase.auth.signUp({
-      email, password
+      email,
+      password
     });
+
     setMensaje(error
       ? error.message
       : "Cuenta creada. Revisá tu correo si te solicita confirmación."
@@ -268,7 +285,9 @@ const productosKioscos = (pk.data || []).map(x => {
     setMisKioscos(prev =>
       prev.map(item => item.id === data.id ? data : item)
     );
+
     setMensaje("WhatsApp actualizado correctamente.");
+    cargarDatos();
   }
 
   async function agregarProducto(e) {
@@ -296,7 +315,12 @@ const productosKioscos = (pk.data || []).map(x => {
     );
 
     if (!error) {
-      setProducto({ nombre: "", marca: "", precio: "", descripcion: "" });
+      setProducto({
+        nombre: "",
+        marca: "",
+        precio: "",
+        descripcion: ""
+      });
     }
   }
 
@@ -322,7 +346,7 @@ const productosKioscos = (pk.data || []).map(x => {
     return precios
       .filter(p => {
         const coincide =
-          `${p.name} ${p.brand} ${p.category} ${p.barcode}`
+          `${p.name} ${p.brand} ${p.category} ${p.barcode || ""}`
             .toLowerCase().includes(texto);
 
         const coincideComercio =
@@ -610,7 +634,19 @@ const productosKioscos = (pk.data || []).map(x => {
                               <MapPin size={13}/> {x.branch} · {x.address} {x.city}
                             </p>
                           </div>
+
                           <strong className="price">{dinero(x.price)}</strong>
+
+                          {x.category === "Kiosco" && x.whatsapp && (
+                            <a
+                              href={enlaceWhatsApp(x.whatsapp, x.name)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="buyWhatsApp"
+                            >
+                              Comprar por WhatsApp
+                            </a>
+                          )}
                         </div>
                       ))}
 
