@@ -67,7 +67,7 @@ function App() {
     precio: "",
     descripcion: ""
   });
-
+const [medioPago, setMedioPago] = useState("Efectivo");
   async function cargarDatos() {
     setCargando(true);
     setError("");
