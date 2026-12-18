@@ -116,6 +116,7 @@ function App() {
 
   async function cargarCuenta(user) {
     setUsuario(user);
+
     if (!user) {
       setAdmin(false);
       setMisKioscos([]);
@@ -217,8 +218,41 @@ function App() {
     setMensaje("Solicitud enviada. Esperá la aprobación del administrador.");
   }
 
+  async function guardarWhatsApp() {
+    if (!kiosco || !usuario) return;
+
+    setMensaje("");
+
+    const numero = String(kiosco.whatsapp || "").replace(/\D/g, "");
+
+    if (numero.length < 10) {
+      setMensaje("Ingresá un WhatsApp válido con característica.");
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from("kioscos")
+      .update({ whatsapp: numero })
+      .eq("id", kiosco.id)
+      .eq("propietario_id", usuario.id)
+      .select()
+      .single();
+
+    if (error) {
+      setMensaje("No se pudo guardar el WhatsApp: " + error.message);
+      return;
+    }
+
+    setKiosco(data);
+    setMisKioscos(prev =>
+      prev.map(item => item.id === data.id ? data : item)
+    );
+    setMensaje("WhatsApp actualizado correctamente.");
+  }
+
   async function agregarProducto(e) {
     e.preventDefault();
+
     if (!kiosco || kiosco.estado !== "aprobado") {
       setMensaje("Tu kiosco debe estar aprobado antes de cargar productos.");
       return;
@@ -283,6 +317,7 @@ function App() {
 
     filtrados.forEach(p => {
       const clave = `${p.name}-${p.brand}`;
+
       if (!resultado[clave]) {
         resultado[clave] = {
           name: p.name,
@@ -291,6 +326,7 @@ function App() {
           prices: []
         };
       }
+
       resultado[clave].prices.push(p);
     });
 
@@ -331,6 +367,7 @@ function App() {
           <button onClick={() => setSeccion("kiosco")}>
             <Store size={16}/> Mi kiosco
           </button>
+
           {admin && (
             <button onClick={() => {
               setSeccion("admin");
@@ -346,13 +383,18 @@ function App() {
         {seccion === "cuenta" && (
           <section className="empty">
             <h2>Cuenta de kiosquero</h2>
+
             {!usuario ? (
               <>
                 {campo("Correo electrónico", email, setEmail, "email")}
                 {campo("Contraseña", password, setPassword, "password")}
+
                 <p>
-                  <button onClick={entrar}><LogIn size={16}/> Iniciar sesión</button>
+                  <button onClick={entrar}>
+                    <LogIn size={16}/> Iniciar sesión
+                  </button>
                 </p>
+
                 <button onClick={registrar}>
                   <UserPlus size={16}/> Crear cuenta
                 </button>
@@ -360,7 +402,9 @@ function App() {
             ) : (
               <>
                 <p>Sesión iniciada: {usuario.email}</p>
-                <button onClick={salir}><LogOut size={16}/> Cerrar sesión</button>
+                <button onClick={salir}>
+                  <LogOut size={16}/> Cerrar sesión
+                </button>
               </>
             )}
           </section>
@@ -369,6 +413,7 @@ function App() {
         {seccion === "kiosco" && (
           <section className="empty">
             <h2>Mi kiosco</h2>
+
             {!usuario ? (
               <p>Primero iniciá sesión o creá una cuenta.</p>
             ) : !kiosco ? (
@@ -379,7 +424,7 @@ function App() {
                 {campo("Dirección", datos.direccion, v => setDatos({...datos,direccion:v}))}
                 {campo("Localidad", datos.localidad, v => setDatos({...datos,localidad:v}))}
                 {campo("Teléfono", datos.telefono, v => setDatos({...datos,telefono:v}))}
-                {campo("WhatsApp", datos.whatsapp, v => setDatos({...datos,whatsapp:v}))}
+                {campo("WhatsApp", datos.whatsapp, v => setDatos({...datos,whatsapp:v}), "tel")}
                 {campo("Horario de atención", datos.horario, v => setDatos({...datos,horario:v}))}
                 <button type="submit">Enviar solicitud</button>
               </form>
@@ -387,21 +432,48 @@ function App() {
               <>
                 <h3>{kiosco.nombre}</h3>
                 <p>Estado: <strong>{kiosco.estado}</strong></p>
+
                 {kiosco.estado === "aprobado" ? (
-                  <form onSubmit={agregarProducto} style={{display:"grid",gap:10}}>
-                    <h3>Cargar producto</h3>
-                    {campo("Nombre del producto", producto.nombre, v => setProducto({...producto,nombre:v}))}
-                    {campo("Marca", producto.marca, v => setProducto({...producto,marca:v}))}
-                    {campo("Precio", producto.precio, v => setProducto({...producto,precio:v}), "number")}
-                    <input
-                      placeholder="Descripción"
-                      value={producto.descripcion}
-                      onChange={e => setProducto({...producto,descripcion:e.target.value})}
-                    />
-                    <button type="submit"><Plus size={16}/> Publicar producto</button>
-                  </form>
+                  <>
+                    <div style={{display:"grid",gap:10,marginBottom:20}}>
+                      <h3>WhatsApp para recibir pedidos</h3>
+                      <input
+                        type="tel"
+                        placeholder="Ej.: 2996830685"
+                        value={kiosco.whatsapp || ""}
+                        onChange={e =>
+                          setKiosco({...kiosco,whatsapp:e.target.value})
+                        }
+                      />
+                      <button type="button" onClick={guardarWhatsApp}>
+                        Guardar WhatsApp
+                      </button>
+                    </div>
+
+                    <form onSubmit={agregarProducto} style={{display:"grid",gap:10}}>
+                      <h3>Cargar producto</h3>
+                      {campo("Nombre del producto", producto.nombre, v => setProducto({...producto,nombre:v}))}
+                      {campo("Marca", producto.marca, v => setProducto({...producto,marca:v}))}
+                      {campo("Precio", producto.precio, v => setProducto({...producto,precio:v}), "number")}
+
+                      <input
+                        placeholder="Descripción"
+                        value={producto.descripcion}
+                        onChange={e =>
+                          setProducto({...producto,descripcion:e.target.value})
+                        }
+                      />
+
+                      <button type="submit">
+                        <Plus size={16}/> Publicar producto
+                      </button>
+                    </form>
+                  </>
                 ) : (
-                  <p>Tu kiosco está pendiente de aprobación. Todavía no podés publicar productos.</p>
+                  <p>
+                    Tu kiosco está pendiente de aprobación.
+                    Todavía no podés publicar productos.
+                  </p>
                 )}
               </>
             )}
@@ -412,14 +484,17 @@ function App() {
           <section className="empty">
             <h2>Administración de Neuquén Ahorra</h2>
             <h3>Kioscos pendientes</h3>
+
             {pendientes.map(k => (
               <article key={k.id} style={{padding:12,borderBottom:"1px solid #ccc"}}>
                 <strong>{k.nombre}</strong>
                 <p>{k.direccion} · {k.localidad}</p>
                 <p>{k.telefono} · {k.whatsapp}</p>
+
                 <button onClick={() => cambiarEstado("kioscos",k.id,"aprobado")}>
                   <Check size={16}/> Aprobar
                 </button>
+
                 <button onClick={() => cambiarEstado("kioscos",k.id,"rechazado")}>
                   <X size={16}/> Rechazar
                 </button>
@@ -427,13 +502,16 @@ function App() {
             ))}
 
             <h3>Productos pendientes</h3>
+
             {productosPendientes.map(p => (
               <article key={p.id} style={{padding:12,borderBottom:"1px solid #ccc"}}>
                 <strong>{p.nombre}</strong>
                 <p>{p.marca} · {dinero(p.precio)}</p>
+
                 <button onClick={() => cambiarEstado("productos_kioscos",p.id,"aprobado")}>
                   <Check size={16}/> Aprobar
                 </button>
+
                 <button onClick={() => cambiarEstado("productos_kioscos",p.id,"rechazado")}>
                   <X size={16}/> Rechazar
                 </button>
@@ -455,12 +533,14 @@ function App() {
 
             <div className="filters">
               <Store size={18}/>
+
               <select value={filtro} onChange={e => setFiltro(e.target.value)}>
                 <option value="Todos">Todos los comercios</option>
                 {supermercados.map(s => (
                   <option key={s.id} value={s.name}>{s.name}</option>
                 ))}
               </select>
+
               <button onClick={cargarDatos} disabled={cargando}>
                 <RefreshCw size={17}/> Actualizar
               </button>
@@ -496,9 +576,11 @@ function App() {
                       <ShoppingBasket size={38}/>
                       <span>{p.category}</span>
                     </div>
+
                     <div className="offerInfo">
                       <h3>{p.name}</h3>
                       <p className="muted">{p.brand}</p>
+
                       {ordenados.map(x => (
                         <div className="priceRow" key={x.id}>
                           <div>
@@ -510,6 +592,7 @@ function App() {
                           <strong className="price">{dinero(x.price)}</strong>
                         </div>
                       ))}
+
                       {ordenados.length > 1 && (
                         <p className="saving">
                           <ArrowUpDown size={15}/> Diferencia: {dinero(diferencia)}
