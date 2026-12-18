@@ -92,7 +92,28 @@ function App() {
         };
       });
 
-      const nombresKioscos = (k.data || []).map(x => x.nombre);
+      
+const kioscosAprobados = k.data || [];
+
+const productosKioscos = (pk.data || []).map(x => {
+  const negocio = kioscosAprobados.find(
+    kiosco => Number(kiosco.id) === Number(x.kiosco_id)
+  );
+
+  return {
+    id: "k-" + x.id,
+    name: x.nombre,
+    brand: x.marca || "",
+    category: "Kiosco",
+    price: Number(x.precio),
+    supermarket: negocio?.nombre || "Kiosco",
+    branch: negocio?.nombre || "Kiosco",
+    address: negocio?.direccion || "",
+    city: negocio?.localidad || "",
+    whatsapp: negocio?.whatsapp || ""
+  };
+});
+
       const productosKioscos = (pk.data || []).map(x => ({
         id: "k-" + x.id,
         name: x.nombre,
