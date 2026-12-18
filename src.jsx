@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import {
   Search, Store, ShoppingBasket, RefreshCw,
   ArrowUpDown, Tag, MapPin, LogIn, LogOut,
-  UserPlus, Check, X, Plus
+  UserPlus, Check, X, Plus, Trash2
 } from "lucide-react";
 import { supabase } from "./src/supabase.js";
 import "./style.css";
@@ -19,7 +19,6 @@ function enlaceWhatsApp(numero, producto, medioPago) {
   let telefono = String(numero || "").replace(/\D/g, "");
 
   if (telefono.startsWith("549")) {
-    // Prefijo argentino completo.
   } else if (telefono.startsWith("54")) {
     telefono = "549" + telefono.slice(2);
   } else {
@@ -48,9 +47,11 @@ function App() {
   const [mensaje, setMensaje] = useState("");
   const [kiosco, setKiosco] = useState(null);
   const [misKioscos, setMisKioscos] = useState([]);
+  const [misProductos, setMisProductos] = useState([]);
   const [pendientes, setPendientes] = useState([]);
   const [productosPendientes, setProductosPendientes] = useState([]);
   const [medioPago, setMedioPago] = useState("Efectivo");
+  const [eliminando, setEliminando] = useState(null);
 
   const [datos, setDatos] = useState({
     nombre: "",
@@ -68,6 +69,56 @@ function App() {
     precio: "",
     descripcion: ""
   });
+
+  async function cargarMisProductos(idKiosco) {
+    if (!idKiosco) {
+      setMisProductos([]);
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from("productos_kioscos")
+      .select("*")
+      .eq("kiosco_id", idKiosco)
+      .order("id", { ascending: false });
+
+    if (error) {
+      setMensaje("No se pudieron cargar tus productos: " + error.message);
+      return;
+    }
+
+    setMisProductos(data || []);
+  }
+
+  async function eliminarProducto(id) {
+    if (!kiosco || !usuario || eliminando !== null) return;
+
+    const confirmar = window.confirm(
+      "¿Estás seguro de que querés eliminar este producto? Esta acción no se puede deshacer."
+    );
+
+    if (!confirmar) return;
+
+    setEliminando(id);
+    setMensaje("");
+
+    const { error } = await supabase
+      .from("productos_kioscos")
+      .delete()
+      .eq("id", id)
+      .eq("kiosco_id", kiosco.id);
+
+    if (error) {
+      setMensaje("No se pudo eliminar el producto: " + error.message);
+      setEliminando(null);
+      return;
+    }
+
+    setMensaje("Producto eliminado correctamente.");
+    await cargarMisProductos(kiosco.id);
+    await cargarDatos();
+    setEliminando(null);
+  }
 
   async function cargarDatos() {
     setCargando(true);
@@ -129,10 +180,10 @@ function App() {
 
         return {
           id: "k-" + x.id,
+          price: Number(x.precio),
           name: x.nombre,
           brand: x.marca || "",
           category: "Kiosco",
-          price: Number(x.precio),
           supermarket: negocio?.nombre || "Kiosco",
           branch: negocio?.nombre || "Kiosco",
           address: negocio?.direccion || "",
@@ -158,6 +209,7 @@ function App() {
       setAdmin(false);
       setMisKioscos([]);
       setKiosco(null);
+      setMisProductos([]);
       return;
     }
 
@@ -169,13 +221,25 @@ function App() {
 
     setAdmin(!!adminData);
 
-    const { data: misDatos } = await supabase
+    const { data: misDatos, error } = await supabase
       .from("kioscos")
       .select("*")
       .eq("propietario_id", user.id);
 
+    if (error) {
+      setMensaje("No se pudieron cargar tus kioscos: " + error.message);
+      return;
+    }
+
     setMisKioscos(misDatos || []);
-    setKiosco((misDatos || [])[0] || null);
+    const miKiosco = (misDatos || [])[0] || null;
+    setKiosco(miKiosco);
+
+    if (miKiosco) {
+      await cargarMisProductos(miKiosco.id);
+    } else {
+      setMisProductos([]);
+    }
 
     if (adminData) cargarPanelAdmin();
   }
@@ -329,6 +393,8 @@ function App() {
         precio: "",
         descripcion: ""
       });
+
+      await cargarMisProductos(kiosco.id);
     }
   }
 
@@ -346,6 +412,8 @@ function App() {
     setMensaje("Estado actualizado correctamente.");
     cargarPanelAdmin();
     cargarDatos();
+
+    if (kiosco) cargarMisProductos(kiosco.id);
   }
 
   const filtrados = useMemo(() => {
@@ -534,6 +602,54 @@ function App() {
                         <Plus size={16}/> Publicar producto
                       </button>
                     </form>
+
+                    <div style={{marginTop:24}}>
+                      <h3>Mis productos</h3>
+
+                      {misProductos.length === 0 ? (
+                        <p>Todavía no cargaste productos.</p>
+                      ) : (
+                        misProductos.map(p => (
+                          <article
+                            key={p.id}
+                            style={{
+                              padding:12,
+                              marginBottom:10,
+                              border:"1px solid #ccc",
+                              borderRadius:10,
+                              display:"grid",
+                              gap:8
+                            }}
+                          >
+                            <strong>{p.nombre}</strong>
+                            <span>{p.marca || "Sin marca"}</span>
+                            <strong>{dinero(p.precio)}</strong>
+
+                            <p>
+                              Estado: <strong>{p.estado}</strong>
+                            </p>
+
+                            <button
+                              type="button"
+                              disabled={eliminando === p.id}
+                              onClick={() => eliminarProducto(p.id)}
+                              style={{
+                                background:"#c62828",
+                                color:"#fff",
+                                padding:10,
+                                border:0,
+                                borderRadius:8
+                              }}
+                            >
+                              <Trash2 size={16}/>
+                              {eliminando === p.id
+                                ? "Eliminando..."
+                                : "Eliminar producto"}
+                            </button>
+                          </article>
+                        ))
+                      )}
+                    </div>
                   </>
                 ) : (
                   <p>
